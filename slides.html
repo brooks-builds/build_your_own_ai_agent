@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Title</title>
+    <meta charset="utf-8">
+    <style>
+      @import url(https://fonts.googleapis.com/css?family=Yanone+Kaffeesatz);
+      @import url(https://fonts.googleapis.com/css?family=Droid+Serif:400,700,400italic);
+      @import url(https://fonts.googleapis.com/css?family=Ubuntu+Mono:400,700,400italic);
+
+      body { font-family: 'Droid Serif'; }
+      h1, h2, h3 {
+        font-family: 'Yanone Kaffeesatz';
+        font-weight: normal;
+      }
+      .remark-code, .remark-inline-code { font-family: 'Ubuntu Mono'; }
+    </style>
+  </head>
+  <body>
+    <textarea id="source">
+
+class: center, middle
+
+# Build Your Own AI Agent
+
+in order to maximize your potential
+
+---
+
+# Goal
+
+To inspire you to try making your own agent from scratch
+
+
+---
+
+# Why?
+
+- To learn how AI agents work under the hood
+- To create something that works for you, so you don't need to change how you work
+- To control the tool you rely on every day, so you aren't at the mercy of companies keeping their tool working
+
+---
+
+# What is an agent anyways?
+
+---
+
+# Choose an LLM
+
+We have a lot choices when it comes to the *brains* of the Agent
+
+a whole bunch of logos
+
+---
+
+# Introducing OpenRouter
+
+- Allows us to choose *any* LLM from *any* provider
+- OpenRouter makes money by charging when you purchase credits
+- Uses the OpenAI API standard
+
+---
+
+# What about self-hosting?
+
+teaching how to run your own models is out of scope.
+
+However, everything we do here is compatible with self-hosted models as long as they have openai api compatibility
+
+---
+
+# Setup OpenRouter
+
+- Create an account
+- Add funds
+- Create a key
+
+---
+
+# Let's Choose a model
+
+We want a model that can
+
+- input text
+- output text
+- cheap
+- can handle tool calling
+
+---
+
+# Manually using OpenRouter
+
+We'll be using a API testing tool
+
+- Set a system prompt
+- Send our message
+
+---
+
+# Context
+
+The AI doesn't remember the conversation
+
+---
+
+# Context
+
+To get the AI to *remember*
+
+- Copy the AI response message into our next request
+- Add new a message at the end
+
+---
+
+# Introducing Tools
+
+Tools are just functions
+
+---
+
+# Random Number Tool
+
+LLMs are terrible at random number generation.
+
+We can fix that by creating a tool to generate random numbers
+
+---
+
+# Random Number Tool
+
+```json
+{
+  "type": "function",
+  "function": {
+      "name": NAME,
+      "description": "Generate a random integer between 'min', and 'max'.",
+      "parameters": {
+          "type": "object",
+          "properties": {
+              "min": {
+                  "type": "number",
+                  "description": "minimum possible random number"
+              },
+              "max": {
+                  "type": "number",
+                  "description": "largest possible random number inclusive"
+              }
+          },
+          "required": [
+              "min",
+              "max"
+          ]
+      }
+  }
+}
+```
+
+---
+
+# Advertise the tool
+
+```json
+{
+	"model": "anthropic/claude-haiku-4.5",
+	"messages": [
+		{
+			"role": "system",
+			"content": "You are a friendly, helpful ai assistent who uses the tools avialable to you to answer questions using as few tokens as possible."
+		}
+	],
+	"tools": [
+		{
+			"type": "function",
+			"function": {
+				"name": "random_number",
+				"description": "Generate a random integer between 'min', and 'max'.",
+				"parameters": {
+					"type": "object",
+					"properties": {
+						"min": {
+							"type": "number",
+							"description": "minimum possible random number"
+						},
+						"max": {
+							"type": "number",
+							"description": "largest possible random number inclusive"
+						}
+					},
+					"required": [
+						"min",
+						"max"
+					]
+				}
+			}
+		}
+	]
+}
+```
+
+---
+
+# How many tools can we advertise?
+
+As many as the LLM can handle
+
+- For best results, minimize the number of tools available
+- Keep the agent focused on one type of task
+
+Note: Tools take up tokens
+
+---
+
+# LLM Using Tools
+
+The LLM will respond with an array of tools it wants to call along with given arguments
+
+Just like the other messages, this must be added to context.
+
+```json
+{
+	"role": "assistant",
+	"content": null,
+	"refusal": null,
+	"reasoning": null,
+	"tool_calls": [
+		{
+			"type": "function",
+			"index": 0,
+			"id": "toolu_bdrk_013k4y4YsidmUCpndDT2gSdk",
+			"function": {
+				"name": "random_number",
+				"arguments": "{\"min\": 1, \"max\": 20}"
+			}
+		}
+	]
+}
+```
+
+---
+
+# Running the tool
+
+How do we run this tool?
+
+In this case, we'll roll a dice.
+
+---
+
+# Send the result back to the LLM
+
+Add the result of the die to response object as a tool message
+
+```json
+{
+	"role": "tool",
+	"content": "20",
+	"tool_call_id": "toolu_bdrk_013k4y4YsidmUCpndDT2gSdk"
+}
+```
+
+Note: The `tool_call_id` is required
+
+---
+
+# The AI will respond with the results of the tool
+
+It may choose to call another tool, or just respond
+
+```json
+{
+	"role": "assistant",
+	"content": "You rolled a **20** on a d20! 🎲",
+	"refusal": null,
+	"reasoning": null
+}
+```
+
+---
+
+# Agents should work until they are done
+
+One tool call is good.
+
+Continue calling tools until the job is done is the goal.
+
+```json
+{
+	"role": "user",
+	"content": "roll a 1d100. Continue rolling until you get a 100."
+},
+{
+	"role": "tool",
+	"content": "2",
+	"tool_call_id": "toolu_vrtx_01Hw1YgVbyKmGDxMt12JdYEf"
+},
+```
+
+Note: Without guardrails this can get expensive
+
+---
+
+```json
+{
+	"role": "assistant",
+	"content": "Rolled a 2. Continuing...",
+	"refusal": null,
+	"reasoning": null,
+	"tool_calls": [
+		{
+			"type": "function",
+			"index": 0,
+			"id": "toolu_01PTkJQvnRDBgEGHpKXumRkY",
+			"function": {
+				"name": "random_number",
+				"arguments": "{\"min\": 1, \"max\": 100}"
+			}
+		}
+	]
+},
+{
+	"role": "tool",
+	"content": "100",
+	"tool_call_id": "toolu_01PTkJQvnRDBgEGHpKXumRkY"
+},
+{
+	"role": "assistant",
+	"content": "🎉 **Got a 100!** \n\n**Results:**\n- Roll 1: 2\n- Roll 2: **100** ✓",
+	"refusal": null,
+	"reasoning": null
+}
+```
+
+    </textarea>
+    <script src="https://remarkjs.com/downloads/remark-latest.min.js">
+    </script>
+    <script>
+      var slideshow = remark.create();
+    </script>
+  </body>
+</html>
